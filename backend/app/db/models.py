@@ -35,8 +35,8 @@ class AccessLog(Base):
     resource_accessed = Column(String(128), nullable=False)
     auth_method = Column(String(32), nullable=False)
     session_duration = Column(Integer, nullable=False) # seconds
-    command_sequence = Column(JSONB, default=list) # JSON array of command strings
-    device_fingerprint = Column(JSONB, nullable=False) # JSON object of OS, MAC, browser
+    command_sequence = Column(JSONB().with_variant(JSON, "sqlite"), default=list) # JSON array of command strings
+    device_fingerprint = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False) # JSON object of OS, MAC, browser
     status = Column(String(16), nullable=False) # SUCCESS / FAILURE
     ground_truth_label = Column(String(64), default="normal") # Hidden during online inference
 
@@ -83,7 +83,7 @@ class Alert(Base):
     tier1_score = Column(Float, nullable=True)
     confidence_score = Column(Float, nullable=True, default=1.0)
     cold_start_blended = Column(Boolean, nullable=True, default=False)
-    primary_factors = Column(JSONB, nullable=False) # list of {feature, attribution, value}
+    primary_factors = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False) # list of {feature, attribution, value}
     llm_brief = Column(Text, nullable=False)
     status = Column(String(32), nullable=False, default="OPEN") # OPEN, INVESTIGATING, ACCEPTED, REJECTED
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)
@@ -111,7 +111,7 @@ class ModelMetadata(Base):
     model_id = Column(String(64), primary_key=True)
     model_tier = Column(String(16), nullable=False) # TIER_0, TIER_1, ENSEMBLE
     version = Column(String(32), nullable=False)
-    metrics = Column(JSONB, nullable=False)
-    hyperparameters = Column(JSONB, nullable=False)
+    metrics = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False)
+    hyperparameters = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False)
     is_active = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow)

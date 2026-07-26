@@ -1,4 +1,4 @@
-.PHONY: build up down seed test clean help
+.PHONY: build up down seed run-detect demo test clean help
 
 help:
 	@echo "AI-Powered Behavioral Anomaly Detection System Commands:"
@@ -7,6 +7,7 @@ help:
 	@echo "  make down        - Stop all running services"
 	@echo "  make seed        - Generate synthetic security logs & populate database"
 	@echo "  make run-detect  - Trigger feature engineering & anomaly detection pipeline"
+	@echo "  make demo        - Generate synthetic demo dataset & run detection pipeline on demand"
 	@echo "  make test        - Run backend test suite"
 
 build:
@@ -23,6 +24,9 @@ seed:
 
 run-detect:
 	curl -X POST "http://localhost:8000/api/v1/detection/run?window_hours=24&tier=1"
+
+demo:
+	docker-compose exec backend python -m app.ml.seed_and_detect
 
 test:
 	docker-compose exec backend pytest tests/
