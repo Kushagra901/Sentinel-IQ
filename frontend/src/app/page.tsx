@@ -31,54 +31,91 @@ export default function SOCDashboardPage() {
   const criticalCount = alerts.filter((a: Alert) => a.risk_score >= 85).length;
   const highCount = alerts.filter((a: Alert) => a.risk_score >= 70 && a.risk_score < 85).length;
 
+  const stats = [
+    {
+      label: 'Total Flagged Alerts',
+      value: total,
+      sub: 'Locked to ~1.0% Analyst Budget',
+      icon: ShieldCheck,
+      iconColor: 'text-blue-400',
+      valueColor: 'text-white',
+      accent: 'stat-card--blue',
+    },
+    {
+      label: 'Critical Severity',
+      value: criticalCount,
+      sub: 'Risk Score ≥ 85.0',
+      icon: AlertTriangle,
+      iconColor: 'text-red-400',
+      valueColor: 'text-red-400',
+      accent: 'stat-card--red',
+    },
+    {
+      label: 'High Severity',
+      value: highCount,
+      sub: '70.0 ≤ Risk Score < 85.0',
+      icon: AlertTriangle,
+      iconColor: 'text-amber-400',
+      valueColor: 'text-amber-400',
+      accent: 'stat-card--amber',
+    },
+    {
+      label: 'Active ML Engine',
+      value: null,
+      sub: 'SHAP + LLM Brief Active',
+      icon: Cpu,
+      iconColor: 'text-emerald-400',
+      valueColor: 'text-emerald-400',
+      accent: 'stat-card--emerald',
+      custom: (
+        <div className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-400">
+          <Layers className="h-4 w-4" />
+          <span>Dual-Tier (IForest + GRU)</span>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Metrics Banner */}
-      <div className="grid grid-cols-4 gap-4">
-        <div className="rounded-lg border border-surface-border bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-mono text-gray-400">
-            <span>TOTAL FLAGGED ALERTS</span>
-            <ShieldCheck className="h-4 w-4 text-blue-400" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-white">{total}</div>
-          <div className="text-[11px] text-gray-500 mt-1">Locked to ~1.0% Analyst Budget</div>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((s, i) => {
+          const Icon = s.icon;
+          return (
+            <div
+              key={i}
+              className={`glass-card-static stat-card ${s.accent} p-5 animate-fade-in-up`}
+              style={{ animationDelay: `${i * 80}ms` }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">{s.label}</span>
+                <div className={`rounded-lg bg-white/[0.04] p-2 ${s.iconColor}`}>
+                  <Icon className="h-4 w-4" />
+                </div>
+              </div>
 
-        <div className="rounded-lg border border-surface-border bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-mono text-gray-400">
-            <span>CRITICAL SEVERITY</span>
-            <AlertTriangle className="h-4 w-4 text-red-400" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-red-400">{criticalCount}</div>
-          <div className="text-[11px] text-gray-500 mt-1">Risk Score &ge; 85.0</div>
-        </div>
+              {s.custom ? (
+                s.custom
+              ) : (
+                <div className={`mt-3 text-3xl font-bold font-mono tracking-tight ${s.valueColor}`}>
+                  {s.value}
+                </div>
+              )}
 
-        <div className="rounded-lg border border-surface-border bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-mono text-gray-400">
-            <span>HIGH SEVERITY</span>
-            <AlertTriangle className="h-4 w-4 text-amber-400" />
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-amber-400">{highCount}</div>
-          <div className="text-[11px] text-gray-500 mt-1">70.0 &le; Risk Score &lt; 85.0</div>
-        </div>
-
-        <div className="rounded-lg border border-surface-border bg-surface p-4">
-          <div className="flex items-center justify-between text-xs font-mono text-gray-400">
-            <span>ACTIVE ML ENGINE</span>
-            <Cpu className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div className="mt-2 text-sm font-bold font-mono text-emerald-400 flex items-center space-x-1">
-            <Layers className="h-4 w-4 mr-1" />
-            <span>Dual-Tier (IForest + GRU)</span>
-          </div>
-          <div className="text-[11px] text-gray-500 mt-1">SHAP + LLM Brief Active</div>
-        </div>
+              <div className="mt-2 text-[11px] text-slate-500">{s.sub}</div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Main Alert Queue Table & Inspection Panel */}
+      {/* Main Alert Queue */}
       {loading ? (
-        <div className="rounded-lg border border-surface-border bg-surface p-12 text-center text-gray-400 font-mono text-sm">
-          Loading SOC Alert Queue...
+        <div className="glass-card-static p-16 text-center">
+          <div className="inline-flex items-center gap-3 text-slate-400">
+            <div className="h-5 w-5 border-2 border-slate-600 border-t-blue-400 rounded-full animate-spin" />
+            <span className="text-sm font-medium">Loading SOC Alert Queue...</span>
+          </div>
         </div>
       ) : (
         <AlertQueue initialAlerts={alerts} onRefresh={loadAlerts} />

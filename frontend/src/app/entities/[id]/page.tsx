@@ -31,22 +31,25 @@ export default function EntityHistoryPage() {
   }, [entityId]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Link
         href="/"
-        className="inline-flex items-center space-x-1.5 text-xs font-mono text-gray-400 hover:text-white transition-colors"
+        className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors group"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Return to SOC Alert Queue</span>
+        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
+        <span>Back to Alert Queue</span>
       </Link>
 
       {loading ? (
-        <div className="rounded-lg border border-surface-border bg-surface p-12 text-center text-gray-400 font-mono text-sm">
-          Loading Entity UEBA Timeline for {entityId}...
+        <div className="glass-card-static p-16 text-center">
+          <div className="inline-flex items-center gap-3 text-slate-400">
+            <div className="h-5 w-5 border-2 border-slate-600 border-t-blue-400 rounded-full animate-spin" />
+            <span className="text-sm font-medium">Loading Entity Timeline for {entityId}...</span>
+          </div>
         </div>
       ) : error ? (
-        <div className="rounded-lg border border-red-900 bg-red-950/40 p-8 text-center text-red-400 font-mono text-sm">
-          {error}
+        <div className="glass-card-static border-red-500/20 p-10 text-center">
+          <p className="text-sm font-medium text-red-400">{error}</p>
         </div>
       ) : data ? (
         <EntityTimeline data={data} />

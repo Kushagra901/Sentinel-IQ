@@ -6,7 +6,10 @@ from app.database import engine, Base, SessionLocal
 from app.api.v1.endpoints import data, detection, alerts, entities, metrics
 
 # Initialize Database Tables
-Base.metadata.create_all(bind=engine)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as e:
+    print(f"[Startup Warning] Could not connect to DB for table creation: {e}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

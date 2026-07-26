@@ -48,6 +48,20 @@ export interface EntityHistory {
   }>;
 }
 
+export interface PrCurvePoint {
+  threshold: number;
+  precision: number;
+  recall: number;
+}
+
+export interface ConfusionMatrixItem {
+  category: string;
+  true_positives: number;
+  false_positives: number;
+  total_alerts: number;
+  accuracy_pct: number;
+}
+
 export interface MetricsSummary {
   total_access_logs: number;
   total_entities_monitored: number;
@@ -65,4 +79,6 @@ export interface MetricsSummary {
     recall: number;
     false_positive_rate: number;
   };
+  pr_curve?: PrCurvePoint[];
+  confusion_matrix?: ConfusionMatrixItem[];
 }

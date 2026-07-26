@@ -9,9 +9,13 @@ export const metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-background text-gray-100 antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      </head>
+      <body className="min-h-screen bg-background text-slate-100 antialiased">
         <TopNav />
-        <main className="container mx-auto px-6 py-6 max-w-[1600px]">
+        <main className="mx-auto max-w-[1680px] px-6 py-8 lg:px-8">
           {children}
         </main>
       </body>

@@ -22,6 +22,8 @@ def seed_demo_data_if_empty(db: Session, num_entities: int = 100, num_events: in
     print(f"[Seed & Detect] Generating synthetic dataset ({num_entities} entities, {num_events} events)...")
     generator = SyntheticSecurityDataGenerator(num_entities=num_entities)
     events_df, labels_df = generator.generate_dataset(num_events=num_events, attack_rate=attack_rate)
+    if "ground_truth_label" not in events_df.columns and not labels_df.empty:
+        events_df = events_df.merge(labels_df[["log_id", "ground_truth_label"]], on="log_id", how="left")
 
     logs_to_ingest = []
     for _, row in events_df.iterrows():
@@ -38,7 +40,8 @@ def seed_demo_data_if_empty(db: Session, num_entities: int = 100, num_events: in
             session_duration=int(row["session_duration"]),
             command_sequence=row.get("command_sequence", []),
             device_fingerprint=row.get("device_fingerprint", {}),
-            status=row.get("status", "SUCCESS")
+            status=row.get("status", "SUCCESS"),
+            ground_truth_label=row.get("ground_truth_label", "normal")
         ))
 
     ingestion_service = IngestionService()

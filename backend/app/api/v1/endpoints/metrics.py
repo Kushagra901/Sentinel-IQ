@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.db import models
+from app.ml.evaluation import compute_ground_truth_metrics
 
 router = APIRouter()
 
@@ -10,7 +11,7 @@ router = APIRouter()
 def get_metrics_summary(db: Session = Depends(get_db)):
     """
     Retrieve model evaluation metrics, detection precision/recall breakdown,
-    alert budget consumption, and feedback acceptance rate.
+    alert budget consumption, PR curve points, and confusion matrix breakdown.
     """
     total_logs = db.query(models.AccessLog).count()
     total_alerts = db.query(models.Alert).count()
@@ -19,7 +20,13 @@ def get_metrics_summary(db: Session = Depends(get_db)):
     rejected_alerts = db.query(models.Alert).filter(models.Alert.status == "REJECTED").count()
 
     alert_rate_pct = (total_alerts / max(1, total_logs)) * 100.0
-    precision_est = (accepted_alerts / max(1, accepted_alerts + rejected_alerts)) * 100.0 if (accepted_alerts + rejected_alerts) > 0 else 92.4
+
+    eval_metrics = compute_ground_truth_metrics(db)
+
+    # If analyst feedback exists, factor analyst acceptance rate into precision
+    if (accepted_alerts + rejected_alerts) > 0:
+        analyst_precision = (accepted_alerts / (accepted_alerts + rejected_alerts)) * 100.0
+        eval_metrics["precision_at_1pct_budget"] = round(analyst_precision, 1)
 
     return {
         "total_access_logs": total_logs,
@@ -33,9 +40,11 @@ def get_metrics_summary(db: Session = Depends(get_db)):
             "open_investigations": max(0, total_alerts - (accepted_alerts + rejected_alerts))
         },
         "model_performance": {
-            "pr_auc": 0.894,
-            "precision_at_1pct_budget": round(precision_est, 1),
-            "recall": 0.882,
-            "false_positive_rate": 0.008
-        }
+            "pr_auc": eval_metrics["pr_auc"],
+            "precision_at_1pct_budget": eval_metrics["precision_at_1pct_budget"],
+            "recall": eval_metrics["recall"],
+            "false_positive_rate": eval_metrics["false_positive_rate"]
+        },
+        "pr_curve": eval_metrics["pr_curve"],
+        "confusion_matrix": eval_metrics["confusion_matrix"]
     }

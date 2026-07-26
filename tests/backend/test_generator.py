@@ -26,7 +26,7 @@ def test_auto_seed_demo_data_idempotency():
     # First run on empty DB: should seed data and run detection
     res1 = seed_demo_data_if_empty(db, num_entities=10, num_events=100, attack_rate=0.05)
     assert res1["status"] == "success"
-    ingested_count = res1["events_ingested"]
+    ingested_count = int(res1["events_ingested"])
     assert ingested_count > 0
     assert db.query(models.AccessLog).count() == ingested_count
 
