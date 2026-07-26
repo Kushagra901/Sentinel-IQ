@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # ML & Detection Controls
     ALERT_BUDGET_PCT: float = float(os.getenv("ALERT_BUDGET_PCT", "1.0")) # top 1% alert budget
     TARGET_CONTAMINATION: float = float(os.getenv("TARGET_CONTAMINATION", "0.015"))
+    COLD_START_THRESHOLD: int = int(os.getenv("COLD_START_THRESHOLD", "50"))
     
     # LLM Brief Settings
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")

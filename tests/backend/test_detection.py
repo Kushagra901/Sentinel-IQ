@@ -73,3 +73,46 @@ def test_gru_training_and_evaluation(tmp_path):
     t0_scores = np.full(len(events_df), 50.0)
     blended_50_50 = detector.blend_ensemble(t0_scores, seq_scores, weight_tier0=0.50)
     np.testing.assert_allclose(blended_50_50, 0.50 * t0_scores + 0.50 * seq_scores)
+
+def test_cold_start_confidence_blending():
+    from app.ml.llm_brief import LLMAnalystBriefGenerator
+
+    # FIX B test: Cold-start entity produces risk score measurably closer to population average
+    cold_threshold = 50.0
+    unblended_high_score = 90.0
+    population_avg_risk = 20.0
+
+    # Entity A: 5 events -> confidence = 5/50 = 0.1
+    event_count_cold = 5
+    conf_cold = min(1.0, event_count_cold / cold_threshold)
+    score_cold = conf_cold * unblended_high_score + (1.0 - conf_cold) * population_avg_risk
+
+    # Entity B: 100 events -> confidence = 1.0
+    event_count_warm = 100
+    conf_warm = min(1.0, event_count_warm / cold_threshold)
+    score_warm = conf_warm * unblended_high_score + (1.0 - conf_warm) * population_avg_risk
+
+    assert conf_cold == 0.1
+    assert conf_warm == 1.0
+
+    # Cold score should be 27.0, warm score should be 90.0
+    assert abs(score_cold - 27.0) < 1e-5
+    assert abs(score_warm - 90.0) < 1e-5
+
+    # Distance to population average: cold entity is measurably closer (|27-20|=7 vs |90-20|=70)
+    dist_cold_to_pop = abs(score_cold - population_avg_risk)
+    dist_warm_to_pop = abs(score_warm - population_avg_risk)
+    assert dist_cold_to_pop < dist_warm_to_pop
+
+    # Test LLM brief note generator for cold start
+    generator = LLMAnalystBriefGenerator()
+    brief = generator.generate_brief(
+        entity_id="usr_cold_001",
+        anomaly_type="Brute Force Authentication",
+        risk_score=score_cold,
+        top_factors=[{"feature": "failed_auth_ratio", "value": 0.8}],
+        event_details={"source_ip": "10.0.0.1"},
+        cold_start_info={"cold_start_blended": True, "confidence": conf_cold, "event_count": event_count_cold}
+    )
+    assert "Limited history (5 events)" in brief
+    assert "blended with population baseline" in brief

@@ -81,6 +81,8 @@ class Alert(Base):
     anomaly_type = Column(String(64), nullable=False)
     tier0_score = Column(Float, nullable=False)
     tier1_score = Column(Float, nullable=True)
+    confidence_score = Column(Float, nullable=True, default=1.0)
+    cold_start_blended = Column(Boolean, nullable=True, default=False)
     primary_factors = Column(JSONB, nullable=False) # list of {feature, attribution, value}
     llm_brief = Column(Text, nullable=False)
     status = Column(String(32), nullable=False, default="OPEN") # OPEN, INVESTIGATING, ACCEPTED, REJECTED

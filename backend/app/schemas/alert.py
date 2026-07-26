@@ -15,6 +15,8 @@ class AlertBase(BaseModel):
     anomaly_type: str
     tier0_score: float
     tier1_score: Optional[float] = None
+    confidence_score: Optional[float] = 1.0
+    cold_start_blended: Optional[bool] = False
     primary_factors: List[FactorAttribution]
     llm_brief: str
     status: str = "OPEN"
