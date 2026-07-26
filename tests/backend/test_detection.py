@@ -116,3 +116,40 @@ def test_cold_start_confidence_blending():
     )
     assert "Limited history (5 events)" in brief
     assert "blended with population baseline" in brief
+
+def test_concept_drift_rolling_rebaseline():
+    # FIX C test: Verify false positive score drops after rolling-window re-baseline on distribution shift
+    feature_cols = ["failed_auth_ratio", "geo_velocity_kmh", "off_hours_ratio", "unique_resources_count"]
+    
+    np.random.seed(42)
+    # Phase 1: Baseline dataset where unique_resources_count is normally 1 to 2
+    initial_data = np.random.normal(loc=[0.0, 0.0, 0.1, 1.5], scale=[0.05, 10.0, 0.05, 0.5], size=(200, 4))
+    initial_df = pd.DataFrame(initial_data, columns=feature_cols)
+
+    detector = Tier0IsolationForestDetector()
+    detector.fit(initial_df, feature_cols, version="v0_initial")
+
+    # Shifted pattern: new common resource usage pattern (unique_resources_count = 8)
+    shifted_event = np.array([[0.0, 5.0, 0.1, 8.0]])
+    shifted_df = pd.DataFrame(shifted_event, columns=feature_cols)
+
+    # On stale model, evaluating the shifted pattern within initial context flags it as an anomaly
+    eval_stale_df = pd.concat([initial_df, shifted_df], ignore_index=True)
+    stale_scores, _, _ = detector.predict_risk_scores(eval_stale_df, feature_cols)
+    stale_score = stale_scores[-1]
+
+    # Phase 2 (Distribution Shift): A cohort of entities starts using 8 unique resources normally
+    shifted_cohort_data = np.random.normal(loc=[0.0, 0.0, 0.1, 8.0], scale=[0.05, 10.0, 0.05, 0.5], size=(150, 4))
+    updated_trailing_df = pd.DataFrame(np.vstack([initial_data, shifted_cohort_data]), columns=feature_cols)
+
+    # Re-baseline Tier 0 Isolation Forest model on trailing window
+    detector.fit(updated_trailing_df, feature_cols, version="v0_rebaselined_7d")
+    assert detector.version == "v0_rebaselined_7d"
+
+    # Evaluate shifted pattern on re-baselined model within updated context
+    eval_rebaselined_df = pd.concat([updated_trailing_df, shifted_df], ignore_index=True)
+    rebaselined_scores, _, _ = detector.predict_risk_scores(eval_rebaselined_df, feature_cols)
+    rebaselined_score = rebaselined_scores[-1]
+
+    # Risk score on the now-common pattern must drop significantly after re-baselining
+    assert rebaselined_score < stale_score

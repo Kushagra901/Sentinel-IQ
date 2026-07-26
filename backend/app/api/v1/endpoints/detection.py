@@ -20,3 +20,17 @@ def trigger_detection(
     service = DetectionService()
     result = service.run_detection_pipeline(db, window_hours=window_hours, use_tier1=(tier == 1))
     return result
+
+@router.post("/rebaseline", response_model=Dict[str, Any])
+def trigger_rebaseline(
+    drift_window_days: int = Query(None, ge=1, le=90, description="Trailing window in days for model re-baselining"),
+    db: Session = Depends(get_db)
+):
+    """
+    Trigger rolling-window retraining of the Tier 0 Isolation Forest model
+    on trailing historical access logs to adapt to concept drift.
+    Logs re-baseline event metadata to the DB.
+    """
+    service = DetectionService()
+    result = service.rebaseline_tier0(db, drift_window_days=drift_window_days)
+    return result

@@ -23,16 +23,23 @@ class Tier0IsolationForestDetector:
         )
         self.is_fitted = False
         self.threshold_score = 75.0 # default fallback threshold
+        self.last_fitted_at = None
+        self.fitted_samples_count = 0
+        self.version = "v0_initial"
 
-    def fit(self, features_df: pd.DataFrame, feature_cols: List[str]):
+    def fit(self, features_df: pd.DataFrame, feature_cols: List[str], version: str = None):
         """Fit StandardScaler and Isolation Forest model on baseline features."""
         if features_df.empty or len(features_df) < 10:
             raise ValueError("Insufficient data points to fit Isolation Forest model.")
 
+        from datetime import datetime
         X = features_df[feature_cols].fillna(0.0).values
         X_scaled = self.scaler.fit_transform(X)
         self.model.fit(X_scaled)
         self.is_fitted = True
+        self.last_fitted_at = datetime.utcnow()
+        self.fitted_samples_count = len(features_df)
+        self.version = version or f"v0_rolling_{self.last_fitted_at.strftime('%Y%m%d_%H%M%S')}"
         return self
 
     def predict_risk_scores(self, features_df: pd.DataFrame, feature_cols: List[str], target_budget_pct: float = 1.0) -> Tuple[np.ndarray, np.ndarray, float]:

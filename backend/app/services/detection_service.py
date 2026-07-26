@@ -173,3 +173,83 @@ class DetectionService:
             "threshold_applied": round(threshold, 2),
             "alert_budget_pct": settings.ALERT_BUDGET_PCT
         }
+
+    def rebaseline_tier0(self, db: Session, drift_window_days: int = None) -> Dict[str, Any]:
+        """
+        Refit Tier 0 Isolation Forest on a trailing window of data (default 7 days, configurable via DRIFT_WINDOW_DAYS)
+        to adapt to evolving baseline behavior and concept drift. Logs re-baseline event to ModelMetadata table.
+        """
+        from datetime import datetime, timedelta
+        import uuid
+
+        window_days = drift_window_days or getattr(settings, "DRIFT_WINDOW_DAYS", 7)
+        cutoff = datetime.utcnow() - timedelta(days=window_days)
+
+        logs_query = db.query(models.AccessLog).filter(models.AccessLog.timestamp >= cutoff).order_by(models.AccessLog.timestamp.asc()).all()
+        if len(logs_query) < 10:
+            # Fallback to all logs if trailing window dataset is too small
+            logs_query = db.query(models.AccessLog).order_by(models.AccessLog.timestamp.asc()).all()
+
+        if not logs_query or len(logs_query) < 10:
+            return {
+                "status": "insufficient_data",
+                "message": "Fewer than 10 events available for re-baselining",
+                "training_events": len(logs_query) if logs_query else 0
+            }
+
+        logs_data = []
+        for log in logs_query:
+            logs_data.append({
+                "log_id": str(log.log_id),
+                "entity_id": log.entity_id,
+                "entity_type": log.entity_type,
+                "timestamp": log.timestamp,
+                "source_ip": log.source_ip,
+                "geo_location": log.geo_location,
+                "geo_lat": log.geo_lat,
+                "geo_lon": log.geo_lon,
+                "resource_accessed": log.resource_accessed,
+                "auth_method": log.auth_method,
+                "session_duration": log.session_duration,
+                "command_sequence": log.command_sequence or [],
+                "device_fingerprint": log.device_fingerprint or {},
+                "status": log.status
+            })
+
+        df_logs = pd.DataFrame(logs_data)
+        df_features = self.feature_extractor.extract_features(df_logs, window_hours=24)
+        if df_features.empty:
+            return {"status": "no_features", "message": "Failed to extract feature vectors"}
+
+        feature_cols = self.feature_extractor.FEATURE_NAMES
+        version_str = f"v0_rolling_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
+
+        self.tier0_detector.fit(df_features, feature_cols, version=version_str)
+
+        # Log re-baseline metadata to DB
+        metadata_entry = models.ModelMetadata(
+            model_id=str(uuid.uuid4()),
+            model_tier="TIER_0",
+            version=version_str,
+            metrics={
+                "training_samples": len(df_features),
+                "drift_window_days": window_days,
+                "cutoff_timestamp": cutoff.isoformat()
+            },
+            hyperparameters={
+                "contamination": settings.TARGET_CONTAMINATION,
+                "n_estimators": 100
+            },
+            is_active=True,
+            created_at=datetime.utcnow()
+        )
+        db.add(metadata_entry)
+        db.commit()
+
+        return {
+            "status": "success",
+            "model_version": version_str,
+            "training_samples": len(df_features),
+            "drift_window_days": window_days,
+            "rebaselined_at": datetime.utcnow().isoformat()
+        }
