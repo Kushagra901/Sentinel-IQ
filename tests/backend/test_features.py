@@ -4,9 +4,9 @@ from datetime import datetime, timedelta
 from app.ml.feature_engineering import BehavioralFeatureExtractor, haversine_distance_km
 
 def test_haversine_distance():
-    # Distance between SF (37.7749, -122.4194) and NY (40.7128, -74.0060) ~3900 km
+    # Distance between SF (37.7749, -122.4194) and NY (40.7128, -74.0060) ~4129 km
     dist = haversine_distance_km(37.7749, -122.4194, 40.7128, -74.0060)
-    assert 3800 < dist < 4000
+    assert 4000 < dist < 4300
 
 def test_feature_extraction():
     now = datetime.now()

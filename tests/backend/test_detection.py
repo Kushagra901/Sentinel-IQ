@@ -1,8 +1,11 @@
+import os
 import pytest
 import numpy as np
 import pandas as pd
 from app.ml.baseline_model import Tier0IsolationForestDetector
 from app.ml.classifier import RuleInformedAnomalyClassifier
+from app.ml.generator import SyntheticSecurityDataGenerator
+from app.ml.sequence_model import Tier1SequenceDetector, train_gru_model
 
 def test_tier0_isolation_forest():
     detector = Tier0IsolationForestDetector()
@@ -35,3 +38,38 @@ def test_anomaly_classifier():
 
     cat_device = classifier.classify_anomaly({"device_mismatch_score": 0.8})
     assert cat_device == "Device Fingerprint Spoofing"
+
+def test_gru_training_and_evaluation(tmp_path):
+    # FIX A acceptance test: GRU validation PR-AUC must be meaningfully above random baseline (>0.3)
+    generator = SyntheticSecurityDataGenerator(num_entities=30)
+    events_df, labels_df = generator.generate_dataset(num_events=1000, attack_rate=0.05)
+
+    temp_artifact = str(tmp_path / "test_gru_weights.pt")
+
+    metrics = train_gru_model(
+        events_df=events_df,
+        labels_df=labels_df,
+        artifact_path=temp_artifact,
+        epochs=15,
+        patience=5,
+        lr=0.005
+    )
+
+    assert metrics["status"] == "success"
+    assert os.path.exists(temp_artifact)
+    # Validation PR-AUC acceptance criterion: > 0.3
+    assert metrics["val_pr_auc"] > 0.30
+
+    # Test model reloading and inference
+    detector = Tier1SequenceDetector(artifact_path=temp_artifact)
+    assert detector.is_trained is True
+
+    seq_scores = detector.predict_sequence_scores(events_df)
+    assert len(seq_scores) == len(events_df)
+    assert seq_scores.max() <= 100.0
+    assert seq_scores.min() >= 0.0
+
+    # Test configurable ensemble blending
+    t0_scores = np.full(len(events_df), 50.0)
+    blended_50_50 = detector.blend_ensemble(t0_scores, seq_scores, weight_tier0=0.50)
+    np.testing.assert_allclose(blended_50_50, 0.50 * t0_scores + 0.50 * seq_scores)
